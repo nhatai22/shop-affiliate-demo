@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shop Affiliate</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-900">
+  <div id="app"></div>
+
+  <script>
+    const STORAGE_KEY = 'shop-affiliate-products';
+    const defaultProducts = [
+      {
+        id: '1', name: 'Tai nghe không dây Bluetooth', category: 'Điện tử',
+        price: 299000, image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&q=80',
+        platform: 'Shopee', link: 'https://shopee.vn/', description: 'Âm thanh rõ nét, thiết kế gọn nhẹ và pin sử dụng lâu.'
+      },
+      {
+        id: '2', name: 'Đồng hồ thông minh thể thao', category: 'Điện tử',
+        price: 549000, image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80',
+        platform: 'TikTok Shop', link: 'https://www.tiktok.com/', description: 'Theo dõi hoạt động, sức khoẻ và kết nối thông báo.'
+      },
+      {
+        id: '3', name: 'Bình giữ nhiệt cao cấp', category: 'Gia dụng',
+        price: 189000, image: 'https://images.unsplash.com/photo-1602143407151-7111542de6e8?auto=format&fit=crop&w=800&q=80',
+        platform: 'Shopee', link: 'https://shopee.vn/', description: 'Giữ nhiệt lâu, tiện mang theo khi đi làm hoặc du lịch.'
+      },
+      {
+        id: '4', name: 'Túi da mini thời trang', category: 'Thời trang',
+        price: 259000, image: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=800&q=80',
+        platform: 'TikTok Shop', link: 'https://www.tiktok.com/', description: 'Kiểu dáng hiện đại, phù hợp đi làm và đi chơi.'
+      }
+    ];
+
+    let products = loadProducts();
+    let view = 'home';
+    let selectedId = null;
+    let search = '';
+    let category = 'Tất cả';
+
+    function loadProducts() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || defaultProducts; }
+      catch { return defaultProducts; }
+    }
+
+    function saveProducts() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
+    }
+
+    function formatPrice(value) {
+      return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
+    }
+
+    function escapeHtml(value) {
+      const element = document.createElement('div');
+      element.textContent = value ?? '';
+      return element.innerHTML;
+    }
+
+    function safeUrl(value) {
+      try {
+        const url = new URL(value);
+        return ['http:', 'https:'].includes(url.protocol) ? url.href : '#';
+      } catch { return '#'; }
+    }
+
+    function shell(content) {
+      return `
+        <header class="sticky top-0 z-20 border-b bg-white/95 backdrop-blur">
+          <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-4">
+            <button onclick="goHome()" class="text-xl font-black text-orange-600">SHOP<span class="text-slate-900">AFFILIATE</span></button>
+            <nav class="flex items-center gap-2">
+              <button onclick="goHome()" class="rounded-lg px-3 py-2 text-sm font-semibold hover:bg-slate-100">Sản phẩm</button>
+              <button onclick="goAdmin()" class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white">Quản lý</button>
+            </nav>
+          </div>
+        </header>
+        ${content}
+        <footer class="mt-16 border-t bg-white">
+          <div class="mx-auto max-w-7xl px-4 py-8 text-sm text-slate-500">
+            Trang demo affiliate. Giá và thông tin sản phẩm do người quản trị cung cấp.
+          </div>
+        </footer>`;
+    }
+
+    function goHome() { view = 'home'; selectedId = null; render(); window.scrollTo(0, 0); }
+    function goAdmin() { view = 'admin'; render(); window.scrollTo(0, 0); }
+    function showProduct(id) { view = 'detail'; selectedId = id; render(); window.scrollTo(0, 0); }
+
+    function productCard(product) {
+      return `
+        <article class="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
+          <button onclick="showProduct('${escapeHtml(product.id)}')" class="block w-full text-left">
+            <div class="aspect-square overflow-hidden bg-slate-100">
+              <img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}" class="h-full w-full object-cover transition duration-300 group-hover:scale-105" onerror="this.src='https://placehold.co/600x600/e2e8f0/475569?text=San+pham'">
+            </div>
+            <div class="p-4">
+              <div class="mb-2 flex items-center justify-between text-xs">
+                <span class="rounded-full bg-slate-100 px-2 py-1 text-slate-600">${escapeHtml(product.category)}</span>
+                <span class="font-bold ${product.platform === 'Shopee' ? 'text-orange-500' : 'text-pink-500'}">${escapeHtml(product.platform)}</span>
+              </div>
+              <h3 class="line-clamp-2 min-h-12 font-bold">${escapeHtml(product.name)}</h3>
+              <p class="mt-3 text-lg font-black text-orange-600">${formatPrice(product.price)}</p>
+            </div>
+          </button>
+        </article>`;
+    }
+
+    function homePage() {
+      const categories = ['Tất cả', ...new Set(products.map(p => p.category))];
+      const filtered = products.filter(p =>
+        (category === 'Tất cả' || p.category === category) &&
+        p.name.toLowerCase().includes(search.toLower)
+      );
+
+      return shell(`
+        <main class="mx-auto max-w-7xl px-4">
+          <section class="mt-6 overflow-hidden rounded-3xl bg-gradient-to-r from-orange-500 to-rose-500 px-6 py-12 text-white md:px-12">
+            <p class="mb-3 font-semibold text-orange-100">Ưu đãi được cập nhật mỗi ngày</p>
+            <h1 class="max-w-2xl text-3xl font-black md:text-5xl">Khám phá sản phẩm tốt — mua an toàn trên nền tảng gốc</h1>
+            <p class="mt-5 max-w-xl text-orange-50">Tổng hợp sản phẩm affiliate từ Shopee và TikTok Shop.</p>
+          </section>
+
+          <section class="mt-8">
+            <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+              <h2 class="text-2xl font-black">Sản phẩm nổi bật</h2>
+              <input id="search" value="${escapeHtml(search)}" oninput="search=this.value; render()" placeholder="Tìm sản phẩm..."
+                class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 outline-none ring-orange-500 focus:ring-2 md:w-72">
+            </div>
+            <div class="mt-5 flex gap-2 overflow-x-auto pb-2">
+              ${categories.map(c => `
+                <button onclick="category=${JSON.stringify(c)}; render()" class="whitespace-nowrap rounded-full px-4 py-2 text-sm font-bold ${category === c ? 'bg-slate-900 text-white' : 'border bg-white'}">${escapeHtml(c)}</button>
+              `).join('')}
+            </div>
+          </section>
+
+          <section class="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-5 lg:grid-cols-4">
+            ${filtered.length ? filtered.map(productCard).join('') : '<p class="col-span-full py-16 text-center text-slate-500">Không tìm thấy sản phẩm phù hợp.</p>'}
+          </section>
+        </main>`);
+    }
+
+    function detailPage() {
+      const product = products.find(p => p.id === selectedId);
+      if (!product) { goHome(); return ''; }
+      return shell(`
+        <main class="mx-auto max-w-6xl px-4 py-8">
+          <button onclick="goHome()" class="mb-6 text-sm font-bold text-slate-500">← Quay lại cửa hàng</button>
+          <section class="grid gap-8 rounded-3xl bg-white p-4 shadow-sm md:grid-cols-2 md:p-8">
+            <img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}" class="aspect-square w-full rounded-2xl object-cover" onerror="this.src='https://placehold.co/600x600/e2e8f0/475569?text=San+pham'">
+            <div class="flex flex-col justify-center">
+              <div class="mb-3 flex gap-2">
+                <span class="rounded-full bg-slate-100 px-3 py-1 text-sm text-slate-600">${escapeHtml(product.category)}</span>
+                <span class="rounded-full bg-slate-100 px-3 py-1 text-sm font-bold">${escapeHtml(product.platform)}</span>
+              </div>
+              <h1 class="text-3xl font-black">${escapeHtml(product.name)}</h1>
+              <p class="mt-5 text-3xl font-black text-orange-600">${formatPrice(product.price)}</p>
+              <p class="mt-6 leading-7 text-slate-600">${escapeHtml(product.description)}</p>
+              <a href="${safeUrl(product.link)}" target="_blank" rel="nofollow sponsored noopener noreferrer"
+                class="mt-8 rounded-xl bg-orange-600 px-6 py-4 text-center font-black text-white hover:bg-orange-700">
+                Mua trên ${escapeHtml(product.platform)} →
+              </a>
+              <p class="mt-3 text-xs text-slate-400">Bạn sẽ được chuyển đến nền tảng cung cấp sản phẩm. Kiểm tra giá, tồn kho và chính sách trước khi đặt hàng.</p>
+            </div>
+          </section>
+        </main>`);
+    }
+
+    function adminPage() {
+      return shell(`
+        <main class="mx-auto max-w-6xl px-4 py-8">
+          <div class="mb-6 flex items-end justify-between">
+            <div><p class="text-sm font-bold text-orange-600">Quản trị demo</p><h1 class="mt-1 text-3xl font-black">Sản phẩm</h1></div>
+            <button onclick="resetDemo()" class="text-sm font-bold text-slate-500 hover:text-red-600">Khôi phục dữ liệu mẫu</button>
+          </div>
+
+          <section class="grid gap-6 lg:grid-cols-[380px_1fr]">
+            <form id="product-form" onsubmit="addProduct(event)" class="h-fit rounded-2xl bg-white p-5 shadow-sm">
+              <h2 class="mb-4 text-lg font-black">Thêm sản phẩm</h2>
+              <div class="space-y-3">
+                <label class="block text-sm font-bold">Tên sản phẩm
+                  <input name="name" required class="mt-1 w-full rounded-lg border px-3 py-2.5">
+                </label>
+                <label class="block text-sm font-bold">Giá (VND)
+                  <input name="price" type="number" min="0" required class="mt-1 w-full rounded-lg border px-3 py-2.5">
+                </label>
+                <label class="block text-sm font-bold">Danh mục
+                  <input name="category" value="Khác" required class="mt-1 w-full rounded-lg border px-3 py-2.5">
+                </label>
+                <label class="block text-sm font-bold">Nền tảng
+                  <select name="platform" class="mt-1 w-full rounded-lg border px-3 py-2.5">
+                    <option>Shopee</option><option>TikTok Shop</option>
+                  </select>
+                </label>
+                <label class="block text-sm font-bold">Link affiliate
+                  <input name="link" type="url" required placeholder="https://..." class="mt-1 w-full rounded-lg border px-3 py-2.5">
+                </label>
+                <label class="block text-sm font-bold">Link ảnh
+                  <input name="image" type="url" required placeholder="https://..." class="mt-1 w-full rounded-lg border px-3 py-2.5">
+                </label>
+                <label class="block text-sm font-bold">Mô tả
+                  <textarea name="description" rows="3" class="mt-1 w-full rounded-lg border px-3 py-2.5"></textarea>
+                </label>
+              </div>
+              <button class="mt-5 w-full rounded-lg bg-slate-900 py-3 font-bold text-white">Thêm sản phẩm</button>
+            </form>
+
+            <section class="overflow-hidden rounded-2xl bg-white shadow-sm">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                  <thead class="border-b bg-slate-50"><tr><th class="p-4">Sản phẩm</th><th>Giá</th><th>Nền tảng</th><th class="p-4 text-right">Xử lý</th></tr></thead>
+                  <tbody>
+                    ${products.map(p => `
+                      <tr class="border-b last:border-0">
+                        <td class="flex items-center gap-3 p-4"><img src="${escapeHtml(p.image)}" class="h-12 w-12 rounded-lg object-cover" onerror="this.style.display='none'"><span class="max-w-52 font-bold">${escapeHtml(p.name)}</span></td>
+                        <td>${formatPrice(p.price)}</td><td>${escapeHtml(p.platform)}</td>
+                        <td class="p-4 text-right"><button onclick="deleteProduct('${escapeHtml(p.id)}')" class="font-bold text-red-500">Xóa</button></td>
+                      </tr>`).join('')}
+                  </tbody>
+                </table>
+              </div>
+              ${products.length === 0 ? '<p class="py-12 text-center text-slate-500">Chưa có sản phẩm</p>' : ''}
+            </section>
+          </section>
+        </main>`);
+    }
+
+    function addProduct(event) {
+      event.preventDefault();
+      const data = new FormData(event.target);
+      products.unshift({
+        id: String(Date.now()), name: data.get('name').trim(), price: Number(data.get('price')),
+        category: data.get('category').trim(), platform: data.get('platform'), link: data.get('link').trim(),
+        image: data.get('image').trim(), description: data.get('description').trim()
+      });
+      saveProducts();
+      event.target.reset();
+      render();
+    }
+
+    function deleteProduct(id) {
+      if (!confirm('Xóa sản phẩm này?')) return;
+      products = products.filter(p => p.id !== id);
+      saveProducts(); render();
+    }
+
+    function resetDemo() {
+      if (!confirm('Khôi phục dữ liệu mẫu sẽ xóa thay đổi hiện tại?')) return;
+      products = [...defaultProducts]; saveProducts(); render();
+    }
+
+    function render() {
+      document.getElementById('app').innerHTML = view === 'admin' ? adminPage() : view === 'detail' ? detailPage() : homePage();
+    }
+
+    render();
+  </script>
+</body>
+</html>
